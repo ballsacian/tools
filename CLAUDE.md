@@ -161,6 +161,26 @@ Provenance comes free with it; there is no `--provenance` flag and no
 `publishConfig.provenance`. Both were removed, because provenance cannot be
 minted locally and its presence blocked the manual first publish outright.
 
+**Verified 2026-09-19 on `0.2.1`**, which is the first release this path
+actually produced — and until then the claim above was an assumption, because
+0.1.0 was published by hand and 0.2.0 was beaten to the registry by a manual
+publish (see below). The publish step logs it:
+
+```
+npm notice publish Signed provenance statement with source and build information from GitHub Actions
+npm notice publish Provenance statement published to transparency log: https://search.sigstore.dev/?logIndex=…
+```
+
+To check a published version rather than trust the log:
+
+```bash
+npm view shadcn-drift@<version> --json | node -p "JSON.parse(require('fs').readFileSync(0)).dist.attestations"
+```
+
+`null` means no attestation. Compare against a package known to publish with
+provenance — `vitest` — before concluding the setup is broken; a package that
+simply does not use provenance also reports `null`.
+
 **`npm` publishes, not `pnpm`.** changesets shells out to the detected package
 manager, and pnpm documents `--provenance` but says nothing about OIDC
 authentication — different features: one attests a build, the other replaces the
@@ -179,8 +199,24 @@ git push --follow-tags  # CI publishes what is now committed
 The publish job then waits for a reviewer on the `npm-publish` environment, and
 skips any version already on the registry, so a re-run is a no-op.
 
-**0.1.0 was published by hand** and is the one version without provenance.
-Creating a new _unscoped_ package requires a token with all-packages read-write,
-and minting that just to bootstrap would have handed CI the ability to publish
-to anything on the account. Publishing once interactively avoided it; trusted
-publishing was configured afterwards, against a package that by then existed.
+**0.1.0 and 0.2.0 were published by hand** and are the versions without
+provenance.
+
+0.1.0 had to be. Creating a new _unscoped_ package requires a token with
+all-packages read-write, and minting that just to bootstrap would have handed CI
+the ability to publish to anything on the account. Publishing once interactively
+avoided it; trusted publishing was configured afterwards, against a package that
+by then existed.
+
+0.2.0 did not have to be, and is the failure mode worth knowing about. The
+`npm-publish` environment gate means the job sits waiting for a human, and that
+wait is a window in which publishing by hand feels like helping. It is not: the
+manual publish landed **one minute** after the push, the job reached its publish
+step five minutes later, and the guard did exactly what it is for —
+`shadcn-drift@0.2.0 is already published — nothing to do.` A green Release run
+and a published package, and no attestation on it.
+
+So a successful Release run does **not** mean CI published. Read the step:
+`+ shadcn-drift@<version>` means it did; `already published — nothing to do.`
+means something else got there first. After a release, check
+`dist.attestations` rather than the workflow's status badge.
