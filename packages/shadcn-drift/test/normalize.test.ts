@@ -156,6 +156,52 @@ describe('canonicalizeImports', () => {
     expect(out).toContain('const z = 1')
   })
 
+  it('orders an import the same whether or not it is wrapped', () => {
+    // Prettier wraps an import by line width, and the two sides are wrapped
+    // at different widths: upstream at the registry's, the local copy at the
+    // project's. Sorting raw text put a wrapped `import {` ahead of
+    // `import { Command…` (newline < space) on one side and the same import,
+    // kept on one line, after it on the other.
+    const wrapped = [
+      `import * as React from 'react'`,
+      `import { Command as CommandPrimitive } from 'cmdk'`,
+      `import {`,
+      `  Dialog,`,
+      `  DialogContent,`,
+      `} from '#/components/ui/dialog'`,
+      ``,
+      `export const x = 1`,
+    ].join('\n')
+    const oneLine = [
+      `import * as React from 'react'`,
+      `import { Command as CommandPrimitive } from 'cmdk'`,
+      `import { Dialog, DialogContent } from '#/components/ui/dialog'`,
+      ``,
+      `export const x = 1`,
+    ].join('\n')
+    const order = (source: string) =>
+      [...canonicalizeImports(source).matchAll(/from '([^']+)'/g)].map(
+        (m) => m[1],
+      )
+    expect(order(wrapped)).toEqual(order(oneLine))
+    expect(order(oneLine)).toEqual(['react', 'cmdk', '#/components/ui/dialog'])
+  })
+
+  it('orders imports the same whatever their quote style', () => {
+    // The registry uses double quotes and a project may use single; the sort
+    // runs before Prettier reconciles them. `"` sorts before `$` and `'` after
+    // it, so a raw sort orders these two differently depending on the quote.
+    const order = (q: string) =>
+      [
+        ...canonicalizeImports(
+          [`import a from ${q}x${q}`, `import a from ${q}x$${q}`, ``, `1`].join(
+            '\n',
+          ),
+        ).matchAll(/from ['"]([^'"]+)/g),
+      ].map((m) => m[1])
+    expect(order(`'`)).toEqual(order(`"`))
+  })
+
   it('leaves a file with no imports alone', () => {
     expect(canonicalizeImports('const x = 1\n')).toBe('const x = 1\n')
   })

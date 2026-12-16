@@ -224,8 +224,43 @@ export function canonicalizeImports(source: string): string {
     .slice(index)
     .join('\n')
     .replace(/^\s*\n+/, '')
-  const sorted = [...imports].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
-  return `${sorted.join('\n')}\n\n${body}`
+  const keyed = imports.map((text) => ({ text, key: importSortKey(text) }))
+  const sorted = keyed.sort(
+    (a, b) => compareStrings(a.key, b.key) || compareStrings(a.text, b.text),
+  )
+  return `${sorted.map((i) => i.text).join('\n')}\n\n${body}`
+}
+
+const compareStrings = (a: string, b: string): number =>
+  a < b ? -1 : a > b ? 1 : 0
+
+/**
+ * What an import is sorted by: its one-line, single-quoted, semicolon-free
+ * shape, i.e. how Prettier prints it when it fits.
+ *
+ * Sorting the raw text made the order depend on line wrapping, and the two
+ * sides are wrapped at different widths: upstream at the registry's, the local
+ * copy at the project's Prettier `printWidth`. A wrapped `import {\n` sorts
+ * ahead of `import { C…` (newline is below space) while the same import on one
+ * line sorts after it, so a stock file reported drift that no on-disk order
+ * could fix. Quote style and a trailing semicolon are reconciled for the same
+ * reason — this runs before the formatter does.
+ *
+ * The key is only an ordering. The statement is emitted exactly as written,
+ * and the formatter pass then prints both sides' copies identically. Ties
+ * between distinct texts fall back to the raw text, so the output never depends
+ * on input order.
+ */
+export function importSortKey(statement: string): string {
+  return statement
+    .replace(/\s+/g, ' ')
+    .replace(/\s*;?\s*$/, '')
+    .replace(/,\s*}/g, ' }')
+    .replace(/{\s*/g, '{ ')
+    .replace(/\s*}/g, ' }')
+    .replace(/\s*,\s*/g, ', ')
+    .replace(/"/g, "'")
+    .trim()
 }
 
 /** A specifier-terminated import: ends with a quoted module, optional `;`. */

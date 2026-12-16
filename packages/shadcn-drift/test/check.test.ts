@@ -53,6 +53,27 @@ describe('check — against a real vendored ui/ directory', () => {
   })
 })
 
+describe('check — an import upstream wraps and the project keeps on one line', () => {
+  // Regression: new-york-v4 `command.tsx`, vendored into a project whose
+  // Prettier runs at 120 columns. Upstream wraps its dialog import over six
+  // lines; the local copy keeps it on one. Imports used to be sorted as raw
+  // text before formatting, so the wrapped `import {` sorted ahead of
+  // `import { Command…` while the one-line `import { Dialog…` sorted after it.
+  // A stock file reported drift, and no on-disk import order could match.
+  const wideProject = path.join(here, 'fixtures/projects/wide-print-app')
+
+  it('finds the stock file clean', async () => {
+    const config = await resolveConfig(
+      path.join(wideProject, 'components.json'),
+    )
+    const report = await check(config, { registry: fixtureRegistry() })
+    const command = byFile(report.results, 'command.tsx')
+    expect(command?.diff).toBe('')
+    expect(command?.verdict).toBe('clean')
+    expect(report.exitCode).toBe(ExitCode.OK)
+  })
+})
+
 describe('check — options', () => {
   it('honours --only', async () => {
     const config = await resolveConfig(path.join(appProject, 'components.json'))
