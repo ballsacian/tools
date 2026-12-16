@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   canonicalizeImports,
+  importSortKey,
   mapImportSpecifiers,
   normalizeLineEndings,
   normalizeLocal,
@@ -200,6 +201,23 @@ describe('canonicalizeImports', () => {
         ).matchAll(/from ['"]([^'"]+)/g),
       ].map((m) => m[1])
     expect(order(`'`)).toEqual(order(`"`))
+  })
+
+  it('keys an import the same whatever the trailingComma before a comment', () => {
+    // `trailingComma: "all"` prints `B, // c`; `"none"` prints `B // c`. A
+    // comma rule cannot see past the comment, so comments leave the key.
+    const withComma = [`import {`, `  A,`, `  B, // c`, `} from "./x"`]
+    const without = [`import {`, `  A,`, `  B // c`, `} from './x'`]
+    expect(importSortKey(withComma.join('\n'))).toBe(
+      importSortKey(without.join('\n')),
+    )
+    expect(importSortKey(without.join('\n'))).toBe(`import { A, B } from './x'`)
+  })
+
+  it('keeps `//` inside a quoted specifier in the key', () => {
+    expect(importSortKey(`import x from "https://esm.sh/y"`)).toBe(
+      `import x from 'https://esm.sh/y'`,
+    )
   })
 
   it('leaves a file with no imports alone', () => {

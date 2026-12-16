@@ -231,6 +231,10 @@ export function canonicalizeImports(source: string): string {
   return `${sorted.map((i) => i.text).join('\n')}\n\n${body}`
 }
 
+/** A quoted string (kept, so `//` in a specifier survives) or a comment. */
+const STRING_OR_COMMENT =
+  /(['"])(?:(?!\1)[^\\\n]|\\.)*\1|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g
+
 const compareStrings = (a: string, b: string): number =>
   a < b ? -1 : a > b ? 1 : 0
 
@@ -244,7 +248,9 @@ const compareStrings = (a: string, b: string): number =>
  * ahead of `import { C…` (newline is below space) while the same import on one
  * line sorts after it, so a stock file reported drift that no on-disk order
  * could fix. Quote style and a trailing semicolon are reconciled for the same
- * reason — this runs before the formatter does.
+ * reason — this runs before the formatter does. Comments are dropped: a
+ * trailing comma lands before a `// comment` or not depending on the
+ * project's `trailingComma`, which the comma rule below cannot see past.
  *
  * The key is only an ordering. The statement is emitted exactly as written,
  * and the formatter pass then prints both sides' copies identically. Ties
@@ -253,6 +259,9 @@ const compareStrings = (a: string, b: string): number =>
  */
 export function importSortKey(statement: string): string {
   return statement
+    .replace(STRING_OR_COMMENT, (match) =>
+      match.startsWith('/') ? ' ' : match,
+    )
     .replace(/\s+/g, ' ')
     .replace(/\s*;?\s*$/, '')
     .replace(/,\s*}/g, ' }')
