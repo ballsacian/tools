@@ -1,0 +1,10 @@
+{
+  "name": "fixture-wide-print-app",
+  "type": "module",
+  "imports": {
+    "#/*": "./src/*"
+  },
+  "devDependencies": {
+    "tailwindcss": "^4.1.18"
+  }
+}
