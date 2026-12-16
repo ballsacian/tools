@@ -55,7 +55,7 @@ describe('check — against a real vendored ui/ directory', () => {
 
 describe('check — an import upstream wraps and the project keeps on one line', () => {
   // Regression: new-york-v4 `command.tsx`, vendored into a project whose
-  // Prettier runs at 120 columns. Upstream wraps its dialog import over six
+  // Prettier runs at 120 columns. Upstream wraps its dialog import over seven
   // lines; the local copy keeps it on one. Imports used to be sorted as raw
   // text before formatting, so the wrapped `import {` sorted ahead of
   // `import { Command…` while the one-line `import { Dialog…` sorted after it.
